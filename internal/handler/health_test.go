@@ -45,4 +45,12 @@ func TestHealth_Unavailable(t *testing.T) {
 	if rr.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503, got %d", rr.Code)
 	}
+	var body map[string]string
+	json.NewDecoder(rr.Body).Decode(&body)
+	if body["status"] != "unavailable" {
+		t.Fatalf("expected status unavailable, got %q", body["status"])
+	}
+	if body["error"] == "" {
+		t.Fatal("expected non-empty error field")
+	}
 }
