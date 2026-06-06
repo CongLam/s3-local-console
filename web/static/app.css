@@ -1,0 +1,85 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body { font-family: system-ui, sans-serif; font-size: 14px; background: #f5f5f5; color: #222; }
+
+header {
+  display: flex; align-items: center; gap: 12px;
+  background: #1a1a2e; color: #fff; padding: 12px 20px;
+}
+header h1 { font-size: 18px; }
+
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 12px; background: #444; }
+.badge.ok { background: #2e7d32; }
+.badge.unavailable { background: #c62828; }
+
+.layout { display: flex; height: calc(100vh - 46px); }
+
+aside {
+  width: 220px; background: #fff; border-right: 1px solid #ddd;
+  display: flex; flex-direction: column;
+}
+.sidebar-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 12px; font-weight: 600; border-bottom: 1px solid #ddd;
+}
+.sidebar-header button {
+  background: #1a1a2e; color: #fff; border: none;
+  border-radius: 4px; width: 24px; height: 24px; cursor: pointer; font-size: 16px;
+}
+
+#bucket-list { list-style: none; overflow-y: auto; flex: 1; }
+#bucket-list li {
+  padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f0f0f0;
+  display: flex; justify-content: space-between; align-items: center;
+}
+#bucket-list li:hover { background: #f0f4ff; }
+#bucket-list li.active { background: #e8eeff; font-weight: 600; }
+#bucket-list li .del-bucket { opacity: 0; font-size: 12px; color: #c00; cursor: pointer; }
+#bucket-list li:hover .del-bucket { opacity: 1; }
+
+main { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+
+#breadcrumb { font-size: 13px; color: #555; }
+#breadcrumb span { cursor: pointer; color: #1a1a2e; }
+#breadcrumb span:hover { text-decoration: underline; }
+
+.toolbar { display: flex; gap: 8px; }
+.toolbar button, .toolbar .btn {
+  padding: 6px 12px; border: 1px solid #ccc; border-radius: 4px;
+  background: #fff; cursor: pointer; font-size: 13px;
+}
+.toolbar button:disabled { opacity: 0.4; cursor: default; }
+.toolbar button:not(:disabled):hover, .toolbar .btn:hover { background: #f0f4ff; }
+
+.drop-zone {
+  border: 2px dashed #ccc; border-radius: 6px; padding: 16px;
+  text-align: center; color: #999; font-size: 13px; background: #fafafa;
+  transition: background 0.2s;
+}
+.drop-zone.drag-over { background: #e8f0fe; border-color: #1a1a2e; color: #1a1a2e; }
+
+table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 6px; overflow: hidden; }
+thead { background: #f0f0f0; }
+th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #eee; }
+td.name { cursor: pointer; color: #1a1a2e; }
+td.name:hover { text-decoration: underline; }
+.actions { display: flex; gap: 6px; }
+.actions button { border: none; background: none; cursor: pointer; font-size: 14px; padding: 2px 4px; border-radius: 3px; }
+.actions button:hover { background: #f0f0f0; }
+
+#modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+  display: flex; align-items: center; justify-content: center; z-index: 100;
+}
+#modal { background: #fff; border-radius: 8px; padding: 24px; width: 320px; display: flex; flex-direction: column; gap: 12px; }
+#modal-input { width: 100%; padding: 6px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.modal-actions button { padding: 6px 16px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer; }
+#modal-ok { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+
+#toast {
+  position: fixed; bottom: 24px; right: 24px; background: #333; color: #fff;
+  padding: 10px 16px; border-radius: 6px; font-size: 13px;
+  opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 200;
+}
+#toast.show { opacity: 1; }

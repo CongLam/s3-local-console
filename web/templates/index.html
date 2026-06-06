@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>S3 Console</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header>
+    <h1>S3 Console</h1>
+    <span id="status-badge" class="badge"></span>
+  </header>
+
+  <div class="layout">
+    <aside>
+      <div class="sidebar-header">
+        <span>Buckets</span>
+        <button id="btn-new-bucket" title="New bucket">+</button>
+      </div>
+      <ul id="bucket-list"></ul>
+    </aside>
+
+    <main>
+      <div id="breadcrumb"></div>
+
+      <div class="toolbar">
+        <button id="btn-new-folder" disabled>+ New Folder</button>
+        <label class="btn" id="btn-upload-label">
+          ↑ Upload File
+          <input type="file" id="input-file" multiple style="display:none">
+        </label>
+        <button id="btn-bulk-delete" disabled>🗑 Delete Selected</button>
+      </div>
+
+      <div
+        id="drop-zone"
+        class="drop-zone"
+        ondragover="event.preventDefault(); this.classList.add('drag-over')"
+        ondragleave="this.classList.remove('drag-over')"
+        ondrop="handleDrop(event)"
+      >
+        Drop files here to upload
+      </div>
+
+      <table id="object-table">
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="check-all" onclick="toggleAll(this)"></th>
+            <th>Name</th>
+            <th>Size</th>
+            <th>Last Modified</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="object-list"></tbody>
+      </table>
+
+      <p id="empty-msg" style="display:none;color:#888;">No objects found.</p>
+    </main>
+  </div>
+
+  <div id="modal-overlay" style="display:none">
+    <div id="modal">
+      <p id="modal-msg"></p>
+      <input id="modal-input" type="text" placeholder="">
+      <div class="modal-actions">
+        <button id="modal-ok">OK</button>
+        <button id="modal-cancel" onclick="closeModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
