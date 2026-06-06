@@ -65,7 +65,7 @@ func (h *Handler) UploadObject(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) DownloadObject(w http.ResponseWriter, r *http.Request) {
 	bucket := chi.URLParam(r, "name")
-	key := chi.URLParam(r, "key")
+	key := chi.URLParam(r, "*")
 	body, size, err := h.s3.GetObject(r.Context(), bucket, key)
 	if err != nil {
 		if strings.Contains(err.Error(), "NoSuchKey") {
@@ -86,7 +86,7 @@ func (h *Handler) DownloadObject(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) DeleteObject(w http.ResponseWriter, r *http.Request) {
 	bucket := chi.URLParam(r, "name")
-	key := chi.URLParam(r, "key")
+	key := chi.URLParam(r, "*")
 	if err := h.s3.DeleteObject(r.Context(), bucket, key); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -133,7 +133,7 @@ func (h *Handler) CreateFolder(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) PresignObject(w http.ResponseWriter, r *http.Request) {
 	bucket := chi.URLParam(r, "name")
-	key := chi.URLParam(r, "key")
+	key := chi.URLParam(r, "*")
 	presignURL, err := h.s3.PresignGetURL(r.Context(), bucket, key, h.presignTTL)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())

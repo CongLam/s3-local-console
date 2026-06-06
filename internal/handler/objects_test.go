@@ -87,7 +87,7 @@ func TestDownloadObject_OK(t *testing.T) {
 	}
 	h := handler.New(mock, 100, 60, "")
 	req := httptest.NewRequest(http.MethodGet, "/api/buckets/mybucket/objects/readme.txt", nil)
-	req = chiCtx(req, map[string]string{"name": "mybucket", "key": "readme.txt"})
+	req = chiCtx(req, map[string]string{"name": "mybucket", "*": "readme.txt"})
 	rr := httptest.NewRecorder()
 	h.DownloadObject(rr, req)
 	if rr.Code != http.StatusOK {
@@ -106,7 +106,7 @@ func TestDownloadObject_NotFound(t *testing.T) {
 	}
 	h := handler.New(mock, 100, 60, "")
 	req := httptest.NewRequest(http.MethodGet, "/api/buckets/mybucket/objects/missing.txt", nil)
-	req = chiCtx(req, map[string]string{"name": "mybucket", "key": "missing.txt"})
+	req = chiCtx(req, map[string]string{"name": "mybucket", "*": "missing.txt"})
 	rr := httptest.NewRecorder()
 	h.DownloadObject(rr, req)
 	if rr.Code != http.StatusNotFound {
@@ -124,7 +124,7 @@ func TestDeleteObject_OK(t *testing.T) {
 	}
 	h := handler.New(mock, 100, 60, "")
 	req := httptest.NewRequest(http.MethodDelete, "/api/buckets/mybucket/objects/readme.txt", nil)
-	req = chiCtx(req, map[string]string{"name": "mybucket", "key": "readme.txt"})
+	req = chiCtx(req, map[string]string{"name": "mybucket", "*": "readme.txt"})
 	rr := httptest.NewRecorder()
 	h.DeleteObject(rr, req)
 	if rr.Code != http.StatusNoContent {
@@ -200,7 +200,7 @@ func TestPresignObject_OK(t *testing.T) {
 	}
 	h := handler.New(mock, 100, 60, "")
 	req := httptest.NewRequest(http.MethodGet, "/api/buckets/mybucket/presign/readme.txt", nil)
-	req = chiCtx(req, map[string]string{"name": "mybucket", "key": "readme.txt"})
+	req = chiCtx(req, map[string]string{"name": "mybucket", "*": "readme.txt"})
 	rr := httptest.NewRecorder()
 	h.PresignObject(rr, req)
 	if rr.Code != http.StatusOK {
@@ -221,7 +221,7 @@ func TestPresignObject_HostRewrite(t *testing.T) {
 	}
 	h := handler.New(mock, 100, 60, "http://192.168.1.100:4566")
 	req := httptest.NewRequest(http.MethodGet, "/api/buckets/mybucket/presign/readme.txt", nil)
-	req = chiCtx(req, map[string]string{"name": "mybucket", "key": "readme.txt"})
+	req = chiCtx(req, map[string]string{"name": "mybucket", "*": "readme.txt"})
 	rr := httptest.NewRecorder()
 	h.PresignObject(rr, req)
 	var resp map[string]string
