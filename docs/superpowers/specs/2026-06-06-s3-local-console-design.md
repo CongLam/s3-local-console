@@ -75,12 +75,16 @@ s3-local-console/
 ┌─────────────────────────────────────────────────┐
 │  S3 Console          [Bucket: my-bucket ▼] [+] │
 ├──────────────┬──────────────────────────────────┤
-│ BUCKETS      │  📁 images/                      │
-│ ──────────   │  📁 uploads/                     │
-│ my-bucket ◀  │  📄 readme.txt        2KB  [↓][🗑]│
-│ other-bucket │  📄 data.json        15KB  [↓][🗑]│
+│ BUCKETS      │ ☐ 📁 images/                     │
+│ ──────────   │ ☐ 📁 uploads/                    │
+│ my-bucket ◀  │ ☐ 📄 readme.txt  2KB  [↓][🔗][🗑]│
+│ other-bucket │ ☐ 📄 data.json  15KB  [↓][🔗][🗑]│
 │              │                                  │
-│ [+ New]      │  [+ New Folder]  [↑ Upload File] │
+│ [+ New]      │ [☐ Select All] [🗑 Delete Selected]│
+│              │ [+ New Folder]  [↑ Upload File]  │
+│              │  ┌─────────────────────────────┐ │
+│              │  │  Drop files here to upload  │ │
+│              │  └─────────────────────────────┘ │
 └──────────────┴──────────────────────────────────┘
 ```
 
@@ -98,6 +102,9 @@ Breadcrumb navigation when browsing nested prefixes: `my-bucket / images / 2024 
 | Download file | "↓" button next to each file |
 | Delete file | "🗑" button with confirm dialog |
 | Delete bucket | Action on bucket name in sidebar |
+| Bulk delete | Checkbox per file + "Delete Selected" button; confirm before executing |
+| Pre-signed URL | "🔗" button generates a temporary link valid for 1 hour (configurable via `PRESIGN_TTL_MINUTES`) |
+| Drag & drop upload | Drop zone in the file panel; uses HTML5 native drag events, no JS library needed |
 
 ## HTTP API
 
@@ -113,6 +120,9 @@ POST   /api/buckets/:name/objects            Upload file (multipart)
 GET    /api/buckets/:name/objects/*key       Download file
 DELETE /api/buckets/:name/objects/*key       Delete file
 POST   /api/buckets/:name/folders            Create key prefix    {prefix}
+DELETE /api/buckets/:name/objects            Bulk delete          {keys: [...]}
+POST   /api/buckets/:name/objects/*key/presign  Generate pre-signed URL
+GET    /health                               LocalStack health check (no auth required)
 ```
 
 ## Configuration (`.env.example`)
@@ -136,6 +146,9 @@ PORT=8088
 
 # Upload limit in MB (default 100)
 MAX_UPLOAD_MB=100
+
+# Pre-signed URL TTL in minutes (default 60)
+PRESIGN_TTL_MINUTES=60
 ```
 
 ## Error Handling
