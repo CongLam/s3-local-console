@@ -1,0 +1,27 @@
+services:
+  localstack:
+    image: localstack/localstack:latest
+    environment:
+      - PERSISTENCE=${LOCALSTACK_PERSISTENCE:-0}
+    volumes:
+      - localstack-data:/var/lib/localstack
+    ports:
+      - "4566:4566"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s3-console:
+    build: .
+    ports:
+      - "${PORT:-8088}:8088"
+    env_file: .env
+    depends_on:
+      localstack:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  localstack-data:
