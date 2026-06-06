@@ -34,6 +34,9 @@ func TestBasicAuth_Unauthorized_WrongPassword(t *testing.T) {
 	if rr.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401, got %d", rr.Code)
 	}
+	if rr.Header().Get("WWW-Authenticate") == "" {
+		t.Fatal("expected WWW-Authenticate header on wrong password")
+	}
 }
 
 func TestBasicAuth_Authorized(t *testing.T) {
