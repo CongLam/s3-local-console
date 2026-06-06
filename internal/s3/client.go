@@ -2,7 +2,9 @@ package s3
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -148,11 +150,21 @@ func (c *Client) DeleteObjects(ctx context.Context, bucket string, keys []string
 	for i, k := range keys {
 		objs[i] = types.ObjectIdentifier{Key: aws.String(k)}
 	}
-	_, err := c.s3.DeleteObjects(ctx, &awss3.DeleteObjectsInput{
+	out, err := c.s3.DeleteObjects(ctx, &awss3.DeleteObjectsInput{
 		Bucket: aws.String(bucket),
 		Delete: &types.Delete{Objects: objs},
 	})
-	return err
+	if err != nil {
+		return err
+	}
+	if len(out.Errors) > 0 {
+		msgs := make([]string, len(out.Errors))
+		for i, e := range out.Errors {
+			msgs[i] = aws.ToString(e.Key) + ": " + aws.ToString(e.Message)
+		}
+		return fmt.Errorf("partial delete failure (%d errors): %s", len(out.Errors), strings.Join(msgs, "; "))
+	}
+	return nil
 }
 
 func (c *Client) PresignGetURL(ctx context.Context, bucket, key string, ttl time.Duration) (string, error) {
