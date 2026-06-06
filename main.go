@@ -84,7 +84,9 @@ func main() {
 		})
 
 		r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-			tmpl.Execute(w, nil)
+			if err := tmpl.Execute(w, nil); err != nil {
+				log.Printf("template error: %v", err)
+			}
 		})
 
 		r.Get("/api/buckets", h.ListBuckets)
