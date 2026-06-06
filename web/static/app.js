@@ -40,8 +40,15 @@ async function loadBuckets() {
   for (const name of (d.buckets || [])) {
     const li = document.createElement('li');
     li.dataset.name = name;
-    li.innerHTML = `<span>${name}</span><span class="del-bucket" onclick="deleteBucket('${name}',event)">✕</span>`;
-    li.querySelector('span').addEventListener('click', () => selectBucket(name));
+    const nameSpan = document.createElement('span');
+    nameSpan.textContent = name;
+    nameSpan.addEventListener('click', () => selectBucket(name));
+    const delSpan = document.createElement('span');
+    delSpan.className = 'del-bucket';
+    delSpan.textContent = '✕';
+    delSpan.addEventListener('click', e => deleteBucket(name, e));
+    li.appendChild(nameSpan);
+    li.appendChild(delSpan);
     if (name === currentBucket) li.classList.add('active');
     ul.appendChild(li);
   }
@@ -59,13 +66,13 @@ async function promptNewBucket() {
   const name = await showModal('New bucket name:', '');
   if (!name) return;
   const r = await fetch('/api/buckets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
-  if (r.ok) { toast('Bucket created'); loadBuckets(); }
+  if (r.ok) { toast('Bucket created'); await loadBuckets(); selectBucket(name); }
   else { const d = await r.json(); toast('Error: ' + d.error, true); }
 }
 
 async function deleteBucket(name, e) {
   e.stopPropagation();
-  if (!confirm(`Delete bucket "${name}"? This cannot be undone.`)) return;
+  if (!confirm(`Delete bucket "${name}" and ALL its contents? This cannot be undone.`)) return;
   const r = await fetch(`/api/buckets/${name}`, { method: 'DELETE' });
   if (r.ok) {
     if (currentBucket === name) { currentBucket = null; currentPrefix = ''; renderObjects([]); }
@@ -88,34 +95,64 @@ function renderObjects(objects) {
   const tbody = document.getElementById('object-list');
   const empty = document.getElementById('empty-msg');
   tbody.innerHTML = '';
-  if (!objects.length) { empty.style.display = ''; return; }
+  if (!objects.length) { empty.style.display = 'block'; return; }
   empty.style.display = 'none';
 
   for (const obj of objects) {
     const tr = document.createElement('tr');
-    const displayName = obj.isFolder
+
+    const tdCheck = document.createElement('td');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.className = 'row-check';
+    checkbox.dataset.key = obj.key;
+    if (obj.isFolder) checkbox.disabled = true;
+    tdCheck.appendChild(checkbox);
+
+    const tdName = document.createElement('td');
+    tdName.className = 'name';
+    tdName.textContent = obj.isFolder
       ? '📁 ' + obj.key.replace(currentPrefix, '').replace(/\/$/, '')
       : '📄 ' + obj.key.replace(currentPrefix, '');
-    const size = obj.isFolder ? '—' : formatBytes(obj.size);
-    const modified = obj.isFolder ? '—' : new Date(obj.lastModified).toLocaleString();
-    const actions = obj.isFolder ? '' : `
-      <button onclick="downloadObject('${obj.key}')" title="Download">↓</button>
-      <button onclick="presignObject('${obj.key}')" title="Copy link">🔗</button>
-      <button onclick="deleteObject('${obj.key}')" title="Delete">🗑</button>
-    `;
-    tr.innerHTML = `
-      <td><input type="checkbox" class="row-check" data-key="${obj.key}" ${obj.isFolder ? 'disabled' : ''}></td>
-      <td class="name">${displayName}</td>
-      <td>${size}</td>
-      <td>${modified}</td>
-      <td><div class="actions">${actions}</div></td>
-    `;
     if (obj.isFolder) {
-      tr.querySelector('.name').addEventListener('click', () => {
-        currentPrefix = obj.key;
-        loadObjects();
-      });
+      tdName.addEventListener('click', () => { currentPrefix = obj.key; loadObjects(); });
     }
+
+    const tdSize = document.createElement('td');
+    tdSize.textContent = obj.isFolder ? '—' : formatBytes(obj.size);
+
+    const tdMod = document.createElement('td');
+    tdMod.textContent = obj.isFolder ? '—' : new Date(obj.lastModified).toLocaleString();
+
+    const tdAct = document.createElement('td');
+    const actDiv = document.createElement('div');
+    actDiv.className = 'actions';
+    if (obj.isFolder) {
+      const btnDel = document.createElement('button');
+      btnDel.title = 'Delete folder'; btnDel.textContent = '🗑';
+      btnDel.addEventListener('click', () => deleteFolder(obj.key));
+      actDiv.appendChild(btnDel);
+    } else {
+      const btnDown = document.createElement('button');
+      btnDown.title = 'Download'; btnDown.textContent = '↓';
+      btnDown.addEventListener('click', () => downloadObject(obj.key));
+      const btnLink = document.createElement('button');
+      btnLink.title = 'Copy link'; btnLink.textContent = '🔗';
+      btnLink.addEventListener('click', () => presignObject(obj.key));
+      const btnDel = document.createElement('button');
+      btnDel.title = 'Delete'; btnDel.textContent = '🗑';
+      btnDel.addEventListener('click', () => deleteObject(obj.key));
+      actDiv.appendChild(btnDown);
+      actDiv.appendChild(btnLink);
+      actDiv.appendChild(btnDel);
+    }
+    tdAct.appendChild(actDiv);
+
+    tr.appendChild(tdCheck);
+    tr.appendChild(tdName);
+    tr.appendChild(tdSize);
+    tr.appendChild(tdMod);
+    tr.appendChild(tdAct);
     tbody.appendChild(tr);
   }
   updateBulkDeleteBtn();
@@ -126,16 +163,23 @@ function renderObjects(objects) {
 
 function renderBreadcrumb() {
   const bc = document.getElementById('breadcrumb');
-  if (!currentBucket) { bc.innerHTML = ''; return; }
+  bc.innerHTML = '';
+  if (!currentBucket) return;
+  const rootSpan = document.createElement('span');
+  rootSpan.textContent = currentBucket;
+  rootSpan.addEventListener('click', () => selectBucket(currentBucket));
+  bc.appendChild(rootSpan);
   const parts = currentPrefix.split('/').filter(Boolean);
-  let html = `<span onclick="selectBucket('${currentBucket}')">${currentBucket}</span>`;
   let path = '';
   for (const part of parts) {
     path += part + '/';
+    bc.appendChild(document.createTextNode(' / '));
     const p = path;
-    html += ` / <span onclick="navigateTo('${p}')">${part}</span>`;
+    const span = document.createElement('span');
+    span.textContent = part;
+    span.addEventListener('click', () => navigateTo(p));
+    bc.appendChild(span);
   }
-  bc.innerHTML = html;
 }
 
 function navigateTo(prefix) {
@@ -160,6 +204,14 @@ async function deleteObject(key) {
   else toast('Error deleting', true);
 }
 
+async function deleteFolder(prefix) {
+  const name = prefix.replace(/\/$/, '');
+  if (!confirm(`Delete folder "${name}" and ALL its contents? This cannot be undone.`)) return;
+  const r = await fetch(`/api/buckets/${currentBucket}/folders/${encodeKey(prefix)}`, { method: 'DELETE' });
+  if (r.ok) { toast('Folder deleted'); loadObjects(); }
+  else toast('Error deleting folder', true);
+}
+
 async function bulkDelete() {
   const keys = [...document.querySelectorAll('.row-check:checked')].map(cb => cb.dataset.key);
   if (!keys.length) return;
@@ -180,10 +232,9 @@ function downloadObject(key) {
 async function presignObject(key) {
   const r = await fetch(`/api/buckets/${currentBucket}/presign/${encodeKey(key)}`);
   const d = await r.json();
-  if (r.ok) {
-    await navigator.clipboard.writeText(d.url);
-    toast('Link copied to clipboard');
-  } else toast('Error generating link', true);
+  if (!r.ok) { toast('Error generating link', true); return; }
+  if (await copyToClipboard(d.url)) toast('Link copied to clipboard');
+  else prompt('Copy this link:', d.url);
 }
 
 async function promptNewFolder() {
@@ -252,11 +303,29 @@ function toast(msg, isError = false) {
 
 function formatBytes(bytes) {
   if (bytes === 0) return '0 B';
-  const k = 1024, sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  const k = 1024, sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1);
   return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + sizes[i];
 }
 
 function encodeKey(key) {
   return key.split('/').map(encodeURIComponent).join('/');
+}
+
+// The Clipboard API only works in a secure context (HTTPS/localhost).
+// When accessed over HTTP/IP, fall back to textarea + execCommand.
+async function copyToClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  document.body.removeChild(ta);
+  return ok;
 }

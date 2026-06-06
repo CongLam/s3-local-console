@@ -32,8 +32,6 @@ type appConfig struct {
 }
 
 func loadConfig() appConfig {
-	maxMB, _ := strconv.ParseInt(getenv("MAX_UPLOAD_MB", "100"), 10, 64)
-	ttl, _ := strconv.Atoi(getenv("PRESIGN_TTL_MINUTES", "60"))
 	return appConfig{
 		Username:           getenv("CONSOLE_USERNAME", "admin"),
 		Password:           getenv("CONSOLE_PASSWORD", "changeme"),
@@ -42,8 +40,8 @@ func loadConfig() appConfig {
 		AWSRegion:          getenv("AWS_REGION", "us-east-1"),
 		AWSAccessKeyID:     getenv("AWS_ACCESS_KEY_ID", "test"),
 		AWSSecretAccessKey: getenv("AWS_SECRET_ACCESS_KEY", "test"),
-		MaxUploadMB:        maxMB,
-		PresignTTLMinutes:  ttl,
+		MaxUploadMB:        int64(getenvInt("MAX_UPLOAD_MB", 100)),
+		PresignTTLMinutes:  getenvInt("PRESIGN_TTL_MINUTES", 60),
 		PresignEndpoint:    getenv("PRESIGN_ENDPOINT", ""),
 	}
 }
@@ -53,6 +51,19 @@ func getenv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func getenvInt(key string, fallback int) int {
+	v := os.Getenv(key)
+	if v == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		log.Printf("invalid %s=%q, using default %d", key, v, fallback)
+		return fallback
+	}
+	return n
 }
 
 func main() {
@@ -99,6 +110,7 @@ func main() {
 		r.Get("/api/buckets/{name}/objects/*", h.DownloadObject)
 		r.Delete("/api/buckets/{name}/objects/*", h.DeleteObject)
 		r.Post("/api/buckets/{name}/folders", h.CreateFolder)
+		r.Delete("/api/buckets/{name}/folders/*", h.DeleteFolder)
 		r.Get("/api/buckets/{name}/presign/*", h.PresignObject)
 	})
 

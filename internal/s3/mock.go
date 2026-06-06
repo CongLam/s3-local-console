@@ -16,6 +16,7 @@ type MockClient struct {
 	GetObjectFn     func(ctx context.Context, bucket, key string) (io.ReadCloser, int64, error)
 	DeleteObjectFn  func(ctx context.Context, bucket, key string) error
 	DeleteObjectsFn func(ctx context.Context, bucket string, keys []string) error
+	DeleteFolderFn  func(ctx context.Context, bucket, prefix string) error
 	PresignGetURLFn func(ctx context.Context, bucket, key string, ttl time.Duration) (string, error)
 }
 
@@ -68,6 +69,12 @@ func (m *MockClient) DeleteObjects(ctx context.Context, bucket string, keys []st
 		return fmt.Errorf("DeleteObjects not configured in mock")
 	}
 	return m.DeleteObjectsFn(ctx, bucket, keys)
+}
+func (m *MockClient) DeleteFolder(ctx context.Context, bucket, prefix string) error {
+	if m.DeleteFolderFn == nil {
+		return fmt.Errorf("DeleteFolder not configured in mock")
+	}
+	return m.DeleteFolderFn(ctx, bucket, prefix)
 }
 func (m *MockClient) PresignGetURL(ctx context.Context, bucket, key string, ttl time.Duration) (string, error) {
 	if m.PresignGetURLFn == nil {

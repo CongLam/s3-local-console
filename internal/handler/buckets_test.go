@@ -27,7 +27,9 @@ func TestListBuckets_OK(t *testing.T) {
 		t.Fatalf("expected 200, got %d", rr.Code)
 	}
 	var body map[string][]string
-	json.NewDecoder(rr.Body).Decode(&body)
+	if err := json.NewDecoder(rr.Body).Decode(&body); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
 	if len(body["buckets"]) != 2 {
 		t.Fatalf("expected 2 buckets, got %d", len(body["buckets"]))
 	}

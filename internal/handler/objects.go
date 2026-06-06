@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log"
 	"mime"
 	"net/http"
 	"net/url"
@@ -11,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/go-chi/chi"
 )
 
@@ -45,11 +47,12 @@ func (h *Handler) UploadObject(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
+	filename := path.Base(header.Filename)
 	key := strings.TrimSuffix(prefix, "/")
 	if key != "" {
-		key = key + "/" + header.Filename
+		key = key + "/" + filename
 	} else {
-		key = header.Filename
+		key = filename
 	}
 
 	ct := header.Header.Get("Content-Type")
@@ -68,7 +71,8 @@ func (h *Handler) DownloadObject(w http.ResponseWriter, r *http.Request) {
 	key := chi.URLParam(r, "*")
 	body, size, err := h.s3.GetObject(r.Context(), bucket, key)
 	if err != nil {
-		if strings.Contains(err.Error(), "NoSuchKey") {
+		var noSuchKey *types.NoSuchKey
+		if errors.As(err, &noSuchKey) {
 			writeError(w, http.StatusNotFound, "object not found")
 		} else {
 			writeError(w, http.StatusInternalServerError, err.Error())
@@ -81,7 +85,9 @@ func (h *Handler) DownloadObject(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", disposition)
 	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	w.Header().Set("Content-Type", "application/octet-stream")
-	io.Copy(w, body)
+	if _, err := io.Copy(w, body); err != nil {
+		log.Printf("download copy error: %v", err)
+	}
 }
 
 func (h *Handler) DeleteObject(w http.ResponseWriter, r *http.Request) {
@@ -96,6 +102,7 @@ func (h *Handler) DeleteObject(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) BulkDeleteObjects(w http.ResponseWriter, r *http.Request) {
 	bucket := chi.URLParam(r, "name")
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	var req struct {
 		Keys []string `json:"keys"`
 	}
@@ -107,6 +114,10 @@ func (h *Handler) BulkDeleteObjects(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "keys is required")
 		return
 	}
+	if len(req.Keys) > 1000 {
+		writeError(w, http.StatusBadRequest, "cannot delete more than 1000 objects at once")
+		return
+	}
 	if err := h.s3.DeleteObjects(r.Context(), bucket, req.Keys); err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -116,6 +127,7 @@ func (h *Handler) BulkDeleteObjects(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) CreateFolder(w http.ResponseWriter, r *http.Request) {
 	bucket := chi.URLParam(r, "name")
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	var req struct {
 		Prefix string `json:"prefix"`
 	}
@@ -129,6 +141,20 @@ func (h *Handler) CreateFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]string{"key": key})
+}
+
+func (h *Handler) DeleteFolder(w http.ResponseWriter, r *http.Request) {
+	bucket := chi.URLParam(r, "name")
+	prefix := chi.URLParam(r, "*")
+	if prefix == "" {
+		writeError(w, http.StatusBadRequest, "folder prefix is required")
+		return
+	}
+	if err := h.s3.DeleteFolder(r.Context(), bucket, prefix); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) PresignObject(w http.ResponseWriter, r *http.Request) {

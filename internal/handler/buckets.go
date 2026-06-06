@@ -17,6 +17,7 @@ func (h *Handler) ListBuckets(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) CreateBucket(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 	var req struct {
 		Name string `json:"name"`
 	}

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -13,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/go-chi/chi"
 	"github.com/yourorg/s3-local-console/internal/handler"
 	"github.com/yourorg/s3-local-console/internal/s3"
@@ -101,7 +101,7 @@ func TestDownloadObject_OK(t *testing.T) {
 func TestDownloadObject_NotFound(t *testing.T) {
 	mock := &s3.MockClient{
 		GetObjectFn: func(ctx context.Context, bucket, key string) (io.ReadCloser, int64, error) {
-			return nil, 0, errors.New("NoSuchKey")
+			return nil, 0, &types.NoSuchKey{}
 		},
 	}
 	h := handler.New(mock, 100, 60, "")
@@ -132,6 +132,39 @@ func TestDeleteObject_OK(t *testing.T) {
 	}
 	if deletedKey != "readme.txt" {
 		t.Fatalf("expected readme.txt, got %s", deletedKey)
+	}
+}
+
+func TestDeleteFolder_OK(t *testing.T) {
+	var deletedPrefix string
+	mock := &s3.MockClient{
+		DeleteFolderFn: func(ctx context.Context, bucket, prefix string) error {
+			deletedPrefix = prefix
+			return nil
+		},
+	}
+	h := handler.New(mock, 100, 60, "")
+	req := httptest.NewRequest(http.MethodDelete, "/api/buckets/mybucket/folders/images/", nil)
+	req = chiCtx(req, map[string]string{"name": "mybucket", "*": "images/"})
+	rr := httptest.NewRecorder()
+	h.DeleteFolder(rr, req)
+	if rr.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d", rr.Code)
+	}
+	if deletedPrefix != "images/" {
+		t.Fatalf("expected images/, got %s", deletedPrefix)
+	}
+}
+
+func TestDeleteFolder_EmptyPrefix(t *testing.T) {
+	mock := &s3.MockClient{}
+	h := handler.New(mock, 100, 60, "")
+	req := httptest.NewRequest(http.MethodDelete, "/api/buckets/mybucket/folders/", nil)
+	req = chiCtx(req, map[string]string{"name": "mybucket", "*": ""})
+	rr := httptest.NewRecorder()
+	h.DeleteFolder(rr, req)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", rr.Code)
 	}
 }
 

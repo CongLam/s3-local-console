@@ -26,7 +26,9 @@ func TestHealth_OK(t *testing.T) {
 		t.Fatalf("expected 200, got %d", rr.Code)
 	}
 	var body map[string]string
-	json.NewDecoder(rr.Body).Decode(&body)
+	if err := json.NewDecoder(rr.Body).Decode(&body); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
 	if body["status"] != "ok" {
 		t.Fatalf("expected status ok, got %q", body["status"])
 	}
@@ -46,7 +48,9 @@ func TestHealth_Unavailable(t *testing.T) {
 		t.Fatalf("expected 503, got %d", rr.Code)
 	}
 	var body map[string]string
-	json.NewDecoder(rr.Body).Decode(&body)
+	if err := json.NewDecoder(rr.Body).Decode(&body); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
 	if body["status"] != "unavailable" {
 		t.Fatalf("expected status unavailable, got %q", body["status"])
 	}

@@ -30,6 +30,7 @@ type ClientIface interface {
 	GetObject(ctx context.Context, bucket, key string) (io.ReadCloser, int64, error)
 	DeleteObject(ctx context.Context, bucket, key string) error
 	DeleteObjects(ctx context.Context, bucket string, keys []string) error
+	DeleteFolder(ctx context.Context, bucket, prefix string) error
 	PresignGetURL(ctx context.Context, bucket, key string, ttl time.Duration) (string, error)
 }
 
@@ -75,6 +76,30 @@ func (c *Client) CreateBucket(ctx context.Context, name string) error {
 }
 
 func (c *Client) DeleteBucket(ctx context.Context, name string) error {
+	// S3 only allows deleting an empty bucket, so empty it first.
+	// Each ListObjectsV2 page returns at most 1000 keys, matching the DeleteObjects limit.
+	paginator := awss3.NewListObjectsV2Paginator(c.s3, &awss3.ListObjectsV2Input{
+		Bucket: aws.String(name),
+	})
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return err
+		}
+		if len(page.Contents) == 0 {
+			continue
+		}
+		objs := make([]types.ObjectIdentifier, len(page.Contents))
+		for i, obj := range page.Contents {
+			objs[i] = types.ObjectIdentifier{Key: obj.Key}
+		}
+		if _, err := c.s3.DeleteObjects(ctx, &awss3.DeleteObjectsInput{
+			Bucket: aws.String(name),
+			Delete: &types.Delete{Objects: objs, Quiet: aws.Bool(true)},
+		}); err != nil {
+			return err
+		}
+	}
 	_, err := c.s3.DeleteBucket(ctx, &awss3.DeleteBucketInput{
 		Bucket: aws.String(name),
 	})
@@ -163,6 +188,38 @@ func (c *Client) DeleteObjects(ctx context.Context, bucket string, keys []string
 			msgs[i] = aws.ToString(e.Key) + ": " + aws.ToString(e.Message)
 		}
 		return fmt.Errorf("partial delete failure (%d errors): %s", len(out.Errors), strings.Join(msgs, "; "))
+	}
+	return nil
+}
+
+func (c *Client) DeleteFolder(ctx context.Context, bucket, prefix string) error {
+	// A "folder" is a key prefix. Delete every object under it, including the
+	// folder marker (prefix + "/") and any nested sub-folders.
+	if prefix != "" && !strings.HasSuffix(prefix, "/") {
+		prefix += "/"
+	}
+	paginator := awss3.NewListObjectsV2Paginator(c.s3, &awss3.ListObjectsV2Input{
+		Bucket: aws.String(bucket),
+		Prefix: aws.String(prefix),
+	})
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return err
+		}
+		if len(page.Contents) == 0 {
+			continue
+		}
+		objs := make([]types.ObjectIdentifier, len(page.Contents))
+		for i, obj := range page.Contents {
+			objs[i] = types.ObjectIdentifier{Key: obj.Key}
+		}
+		if _, err := c.s3.DeleteObjects(ctx, &awss3.DeleteObjectsInput{
+			Bucket: aws.String(bucket),
+			Delete: &types.Delete{Objects: objs, Quiet: aws.Bool(true)},
+		}); err != nil {
+			return err
+		}
 	}
 	return nil
 }

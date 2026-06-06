@@ -1,12 +1,13 @@
 services:
   localstack:
+    profiles: [bundled]
     image: localstack/localstack:latest
     environment:
       - PERSISTENCE=${LOCALSTACK_PERSISTENCE:-0}
     volumes:
       - localstack-data:/var/lib/localstack
     ports:
-      - "4566:4566"
+      - "${LOCALSTACK_PORT:-4566}:4566"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
       interval: 5s
@@ -18,9 +19,8 @@ services:
     ports:
       - "${PORT:-8088}:8088"
     env_file: .env
-    depends_on:
-      localstack:
-        condition: service_healthy
+    extra_hosts:
+      - "host-gateway:host-gateway"
     restart: unless-stopped
 
 volumes:
