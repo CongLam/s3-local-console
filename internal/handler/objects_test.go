@@ -3,6 +3,7 @@ package handler_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"mime/multipart"
@@ -153,5 +154,79 @@ func TestCreateFolder_OK(t *testing.T) {
 	}
 	if putKey != "images/" {
 		t.Fatalf("expected images/, got %s", putKey)
+	}
+}
+
+func TestBulkDeleteObjects_OK(t *testing.T) {
+	var deletedKeys []string
+	mock := &s3.MockClient{
+		DeleteObjectsFn: func(ctx context.Context, bucket string, keys []string) error {
+			deletedKeys = keys
+			return nil
+		},
+	}
+	h := handler.New(mock, 100, 60, "")
+	body := bytes.NewBufferString(`{"keys":["a.txt","b.txt"]}`)
+	req := httptest.NewRequest(http.MethodDelete, "/api/buckets/mybucket/objects", body)
+	req = chiCtx(req, map[string]string{"name": "mybucket"})
+	rr := httptest.NewRecorder()
+	h.BulkDeleteObjects(rr, req)
+	if rr.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d", rr.Code)
+	}
+	if len(deletedKeys) != 2 {
+		t.Fatalf("expected 2 keys deleted, got %d", len(deletedKeys))
+	}
+}
+
+func TestBulkDeleteObjects_EmptyKeys(t *testing.T) {
+	mock := &s3.MockClient{}
+	h := handler.New(mock, 100, 60, "")
+	body := bytes.NewBufferString(`{"keys":[]}`)
+	req := httptest.NewRequest(http.MethodDelete, "/api/buckets/mybucket/objects", body)
+	req = chiCtx(req, map[string]string{"name": "mybucket"})
+	rr := httptest.NewRecorder()
+	h.BulkDeleteObjects(rr, req)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", rr.Code)
+	}
+}
+
+func TestPresignObject_OK(t *testing.T) {
+	mock := &s3.MockClient{
+		PresignGetURLFn: func(ctx context.Context, bucket, key string, ttl time.Duration) (string, error) {
+			return "http://localstack:4566/mybucket/readme.txt?X-Amz-Expires=3600", nil
+		},
+	}
+	h := handler.New(mock, 100, 60, "")
+	req := httptest.NewRequest(http.MethodGet, "/api/buckets/mybucket/presign/readme.txt", nil)
+	req = chiCtx(req, map[string]string{"name": "mybucket", "key": "readme.txt"})
+	rr := httptest.NewRecorder()
+	h.PresignObject(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rr.Code)
+	}
+	var resp map[string]string
+	json.NewDecoder(rr.Body).Decode(&resp)
+	if resp["url"] == "" {
+		t.Fatal("expected url in response")
+	}
+}
+
+func TestPresignObject_HostRewrite(t *testing.T) {
+	mock := &s3.MockClient{
+		PresignGetURLFn: func(ctx context.Context, bucket, key string, ttl time.Duration) (string, error) {
+			return "http://localstack:4566/mybucket/readme.txt?sig=abc", nil
+		},
+	}
+	h := handler.New(mock, 100, 60, "http://192.168.1.100:4566")
+	req := httptest.NewRequest(http.MethodGet, "/api/buckets/mybucket/presign/readme.txt", nil)
+	req = chiCtx(req, map[string]string{"name": "mybucket", "key": "readme.txt"})
+	rr := httptest.NewRecorder()
+	h.PresignObject(rr, req)
+	var resp map[string]string
+	json.NewDecoder(rr.Body).Decode(&resp)
+	if !strings.Contains(resp["url"], "192.168.1.100:4566") {
+		t.Fatalf("expected host rewrite, got: %s", resp["url"])
 	}
 }
