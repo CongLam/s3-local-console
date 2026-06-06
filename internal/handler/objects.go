@@ -2,7 +2,9 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"path"
@@ -27,7 +29,12 @@ func (h *Handler) UploadObject(w http.ResponseWriter, r *http.Request) {
 	bucket := chi.URLParam(r, "name")
 	r.Body = http.MaxBytesReader(w, r.Body, h.maxUploadBytes)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		writeError(w, http.StatusRequestEntityTooLarge, "file exceeds size limit")
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			writeError(w, http.StatusRequestEntityTooLarge, "file exceeds size limit")
+		} else {
+			writeError(w, http.StatusBadRequest, "invalid multipart form")
+		}
 		return
 	}
 	prefix := r.FormValue("prefix")
@@ -61,12 +68,17 @@ func (h *Handler) DownloadObject(w http.ResponseWriter, r *http.Request) {
 	key := chi.URLParam(r, "key")
 	body, size, err := h.s3.GetObject(r.Context(), bucket, key)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "object not found")
+		if strings.Contains(err.Error(), "NoSuchKey") {
+			writeError(w, http.StatusNotFound, "object not found")
+		} else {
+			writeError(w, http.StatusInternalServerError, err.Error())
+		}
 		return
 	}
 	defer body.Close()
 	filename := path.Base(key)
-	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	disposition := mime.FormatMediaType("attachment", map[string]string{"filename": filename})
+	w.Header().Set("Content-Disposition", disposition)
 	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	io.Copy(w, body)
@@ -87,7 +99,11 @@ func (h *Handler) BulkDeleteObjects(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Keys []string `json:"keys"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Keys) == 0 {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if len(req.Keys) == 0 {
 		writeError(w, http.StatusBadRequest, "keys is required")
 		return
 	}
@@ -124,13 +140,19 @@ func (h *Handler) PresignObject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.presignEndpoint != "" {
-		if parsed, err := url.Parse(presignURL); err == nil {
-			if pub, err := url.Parse(h.presignEndpoint); err == nil {
-				parsed.Scheme = pub.Scheme
-				parsed.Host = pub.Host
-				presignURL = parsed.String()
-			}
+		parsed, err := url.Parse(presignURL)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to parse presigned URL")
+			return
 		}
+		pub, err := url.Parse(h.presignEndpoint)
+		if err != nil || pub.Host == "" {
+			writeError(w, http.StatusInternalServerError, "invalid presign endpoint configuration")
+			return
+		}
+		parsed.Scheme = pub.Scheme
+		parsed.Host = pub.Host
+		presignURL = parsed.String()
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"url": presignURL})
 }

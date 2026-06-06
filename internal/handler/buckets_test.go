@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/go-chi/chi"
 	"github.com/yourorg/s3-local-console/internal/handler"
 	s3pkg "github.com/yourorg/s3-local-console/internal/s3"
 )
@@ -92,10 +91,7 @@ func TestDeleteBucket_OK(t *testing.T) {
 	}
 	h := handler.New(mock, 100, 60, "")
 	req := httptest.NewRequest(http.MethodDelete, "/api/buckets/my-bucket", nil)
-	// Inject chi path param (Go 1.21 compatible — no r.PathValue)
-	rctx := chi.NewRouteContext()
-	rctx.URLParams.Add("name", "my-bucket")
-	req = req.WithContext(context.WithValue(req.Context(), chi.RouteCtxKey, rctx))
+	req = chiCtx(req, map[string]string{"name": "my-bucket"})
 	rr := httptest.NewRecorder()
 	h.DeleteBucket(rr, req)
 	if rr.Code != http.StatusNoContent {
