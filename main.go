@@ -10,9 +10,9 @@ import (
 	"strconv"
 
 	"github.com/go-chi/chi"
-	"github.com/yourorg/s3-local-console/internal/auth"
-	"github.com/yourorg/s3-local-console/internal/handler"
-	s3client "github.com/yourorg/s3-local-console/internal/s3"
+	"github.com/CongLam/s3-local-console/internal/auth"
+	"github.com/CongLam/s3-local-console/internal/handler"
+	s3client "github.com/CongLam/s3-local-console/internal/s3"
 )
 
 //go:embed web/static web/templates

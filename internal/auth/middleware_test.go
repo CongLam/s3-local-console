@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/yourorg/s3-local-console/internal/auth"
+	"github.com/CongLam/s3-local-console/internal/auth"
 )
 
 func TestBasicAuth_Unauthorized_NoCredentials(t *testing.T) {

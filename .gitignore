@@ -1,3 +1,4 @@
 .env
 s3-console
 *.exe
+.claude/

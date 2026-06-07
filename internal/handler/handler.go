@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/yourorg/s3-local-console/internal/s3"
+	"github.com/CongLam/s3-local-console/internal/s3"
 )
 
 type Handler struct {

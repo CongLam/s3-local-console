@@ -8,8 +8,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/yourorg/s3-local-console/internal/handler"
-	s3pkg "github.com/yourorg/s3-local-console/internal/s3"
+	"github.com/CongLam/s3-local-console/internal/handler"
+	s3pkg "github.com/CongLam/s3-local-console/internal/s3"
 )
 
 func TestHealth_OK(t *testing.T) {

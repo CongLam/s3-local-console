@@ -1,8 +1,27 @@
 # S3 Local Console
 
-A web UI for managing S3 (LocalStack) — no CLI, no SSH required.
+> A lightweight **web UI / GUI for managing LocalStack S3** — browse buckets and files, upload, download, and share pre-signed links from your browser. No `awslocal` CLI, no SSH required.
 
-Access it from a browser at `http://<server-ip>:8088`.
+
+[![Go](https://img.shields.io/badge/Go-1.21+-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+A simple, self-hosted **S3 web console for LocalStack**. Point it at your LocalStack endpoint and manage S3 buckets and objects from a browser at `http://<server-ip>:8088` — no AWS Console, no command line.
+
+![S3 Local Console — web UI for managing LocalStack S3 buckets and files](docs/images/screenshot.png)
+
+---
+
+## Why this exists
+
+[LocalStack](https://localstack.cloud/) emulates AWS S3 locally, but it ships **no UI** — you are stuck with the `awslocal` CLI to inspect buckets and files. This tool gives you a clean browser-based console instead.
+
+Useful if you searched for any of: *localstack s3 browser, localstack ui, localstack gui, localstack web console, s3 browser localstack, view localstack buckets, manage localstack s3 in browser*.
+
+- **Built for LocalStack** — works out of the box, but points at any S3-compatible endpoint via `LOCALSTACK_ENDPOINT`.
+- **Zero install** — one `docker compose up`, runs anywhere Docker runs.
+- **Batteries included** — basic auth, multi-file upload, drag & drop, folders, and time-limited pre-signed download links.
 
 ---
 
@@ -113,7 +132,7 @@ docker compose down -v
 
 ```bash
 # On the Ubuntu server
-git clone <repo-url> s3-local-console
+git clone https://github.com/CongLam/s3-local-console.git
 cd s3-local-console
 cp .env.example .env
 # Edit .env: CONSOLE_PASSWORD, PRESIGN_ENDPOINT
@@ -142,3 +161,9 @@ curl http://localhost:8088/health
 ```
 
 Response `{"status":"ok"}` means the system is working normally.
+
+---
+
+## License
+
+[MIT](LICENSE) © Cong Lam

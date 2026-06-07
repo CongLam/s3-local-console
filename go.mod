@@ -1,4 +1,4 @@
-module github.com/yourorg/s3-local-console
+module github.com/CongLam/s3-local-console
 
 go 1.21
 

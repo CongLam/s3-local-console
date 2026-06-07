@@ -14,8 +14,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/go-chi/chi"
-	"github.com/yourorg/s3-local-console/internal/handler"
-	"github.com/yourorg/s3-local-console/internal/s3"
+	"github.com/CongLam/s3-local-console/internal/handler"
+	"github.com/CongLam/s3-local-console/internal/s3"
 )
 
 func chiCtx(req *http.Request, params map[string]string) *http.Request {
